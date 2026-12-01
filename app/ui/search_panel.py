@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QPushButton,
     QVBoxLayout,
 )
 
@@ -16,6 +17,7 @@ class SearchPanel(QFrame):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
+        self._advanced = False
         self._setup_ui()
 
     def _setup_ui(self) -> None:
@@ -26,26 +28,34 @@ class SearchPanel(QFrame):
         header = QHBoxLayout()
         header.setSpacing(8)
 
-        title = QLabel("Search results")
-        title.setObjectName("sectionTitle")
-        header.addWidget(title)
-
-        self.status_label = QLabel("Double-click a result to analyze it")
+        self.status_label = QLabel()
+        self.status_label.setTextFormat(Qt.PlainText)
+        self.status_label.setWordWrap(True)
         self.status_label.setObjectName("faint")
-        header.addStretch()
-        header.addWidget(self.status_label)
+        header.addWidget(self.status_label, 1)
+
+        self.result_btn = QPushButton("Download selected")
+        self.result_btn.setObjectName("strongButton")
+        self.result_btn.clicked.connect(self._activate_selected)
+        self.result_btn.hide()
+        header.addWidget(self.result_btn)
 
         self.results_list = QListWidget()
         self.results_list.setObjectName("plainList")
         self.results_list.setWordWrap(True)
         self.results_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.results_list.itemDoubleClicked.connect(self._on_result_clicked)
+        self.results_list.itemDoubleClicked.connect(self._analyze_double_click)
+        self.results_list.itemSelectionChanged.connect(
+            lambda: self.result_btn.setEnabled(bool(self.results_list.selectedItems()))
+        )
 
         layout.addLayout(header)
         layout.addWidget(self.results_list, 1)
 
     def display_results(self, results: list[SearchResult]) -> None:
         self.results_list.clear()
+        self.result_btn.setVisible(bool(results))
+        self.result_btn.setEnabled(False)
         if not results:
             self.status_label.setText("No results")
             return
@@ -69,7 +79,15 @@ class SearchPanel(QFrame):
     def set_status(self, text: str) -> None:
         self.status_label.setText(text)
 
-    def _on_result_clicked(self, item: QListWidgetItem) -> None:
-        result = item.data(Qt.UserRole)
-        if result:
-            self.result_selected.emit(result)
+    def set_advanced(self, enabled: bool) -> None:
+        self._advanced = enabled
+        self.result_btn.setText("Analyze selected" if enabled else "Download selected")
+
+    def _analyze_double_click(self, item: QListWidgetItem) -> None:
+        if self._advanced:
+            self.result_selected.emit(item.data(Qt.UserRole))
+
+    def _activate_selected(self) -> None:
+        items = self.results_list.selectedItems()
+        if items:
+            self.result_selected.emit(items[0].data(Qt.UserRole))

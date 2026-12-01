@@ -90,6 +90,13 @@ def classify_error(error: Exception) -> UserError:
     msg = str(error)
     lowered = msg.lower()
 
+    if "paste a link to a single video" in lowered:
+        return UserError(message=msg)
+    if "choose an audio conversion" in lowered:
+        return UserError(
+            message="This audio cannot be copied in its original format.",
+            action="Choose an audio conversion in Advanced options.",
+        )
     if "ffmpeg" in lowered and "not found" in lowered:
         return get_user_error("ffmpeg_not_found", msg)
     if "ffprobe" in lowered:

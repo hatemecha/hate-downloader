@@ -16,7 +16,7 @@ from app.models.dependency_status import DependencyInfo, SystemStatus  # noqa: E
 from app.models.download_job import DownloadJob, JobStatus  # noqa: E402
 from app.models.media_info import MediaFormat, MediaInfo  # noqa: E402
 from app.ui.dependency_window import DependencyWindow  # noqa: E402
-from app.ui.dialogs import ErrorDialog, WelcomeDialog  # noqa: E402
+from app.ui.dialogs import ErrorDialog  # noqa: E402
 from app.ui.main_window import MainWindow  # noqa: E402
 from app.ui.settings_window import SettingsWindow  # noqa: E402
 
@@ -70,12 +70,8 @@ def main() -> None:
     Database().close()
     db_patch = patch("app.db.database.get_db_path", return_value=Path(sandbox.name) / "ui.db")
     db_patch.start()
-    with (
-        patch.object(MainWindow, "_show_welcome_if_first_run"),
-        patch.object(MainWindow, "_check_deps_async"),
-    ):
+    with patch.object(MainWindow, "_check_deps_async"):
         win = MainWindow()
-    win.settings.first_run = False
     win.queue_panel.update_queue(fake_jobs())
     win.url_panel.set_advanced(False)
     win.show()
@@ -93,7 +89,6 @@ def main() -> None:
         app.processEvents()
         win.grab().save(str(OUT / "main_advanced.png"))
 
-        win.url_panel.set_advanced(False)
         info = MediaInfo(
             url="https://example.com/watch?v=abc",
             title="Example video with a fairly long title to test wrapping in card",
@@ -166,7 +161,7 @@ def main() -> None:
         ))
         app.processEvents()
         win.grab().save(str(OUT / "main_setup_banner.png"))
-        win.setup_banner.hide()
+        win.banner_row.hide()
 
         err = ErrorDialog(
             "Could not analyze the URL", "Traceback (most recent call last): ...", parent=win
@@ -176,13 +171,6 @@ def main() -> None:
         app.processEvents()
         err.grab().save(str(OUT / "error_dialog.png"))
         err.close()
-
-        wel = WelcomeDialog(win)
-        wel.setStyleSheet(win.styleSheet())
-        wel.show()
-        app.processEvents()
-        wel.grab().save(str(OUT / "welcome.png"))
-        wel.close()
 
         app.quit()
 

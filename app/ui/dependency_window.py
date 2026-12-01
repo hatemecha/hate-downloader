@@ -1,5 +1,6 @@
 import sys
 
+from PySide6.QtCore import QThread, QTimer
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
@@ -23,6 +24,8 @@ class DependencyWindow(QDialog):
         self.manager = DependencyManager()
         self._status: SystemStatus | None = None
         self._download_worker: ToolDownloadWorker | None = None
+        self._workers: set[QThread] = set()
+        self._closing = False
         self.setWindowTitle("Setup")
         self.setMinimumSize(700, 560)
         self._setup_ui()
@@ -103,18 +106,44 @@ class DependencyWindow(QDialog):
         super().showEvent(event)
         self._check()
 
+    @staticmethod
+    def _worker_busy(worker: QThread | None) -> bool:
+        if worker is None:
+            return False
+        try:
+            return worker.isRunning()
+        except RuntimeError:
+            return False
+
     def _check(self) -> None:
-        if getattr(self, "_worker", None) and self._worker.isRunning():
+        if self._worker_busy(getattr(self, "_worker", None)):
             return
         self.check_btn.setEnabled(False)
         self.check_btn.setText("Checking")
 
         self._worker = DependencyWorker()
-        self._worker.finished.connect(self._on_check_done)
+        self._worker.succeeded.connect(self._on_check_done)
         self._worker.error.connect(self._on_check_error)
-        self._worker.start()
+        self._start_worker(self._worker)
+
+    def _start_worker(self, worker: QThread) -> None:
+        self._workers.add(worker)
+        worker.finished.connect(lambda worker=worker: self._worker_finished(worker))
+        worker.start()
+
+    def _worker_finished(self, worker: QThread) -> None:
+        self._workers.discard(worker)
+        if getattr(self, "_worker", None) is worker:
+            self._worker = None
+        if self._download_worker is worker:
+            self._download_worker = None
+        worker.deleteLater()
+        if self._closing:
+            QTimer.singleShot(0, self.reject)
 
     def _on_check_done(self, status: SystemStatus) -> None:
+        if self._closing:
+            return
         self._status = status
         self.check_btn.setEnabled(True)
         self.check_btn.setText("Check again")
@@ -153,6 +182,8 @@ class DependencyWindow(QDialog):
             )
 
     def _on_check_error(self, msg: str) -> None:
+        if self._closing:
+            return
         self.check_btn.setEnabled(True)
         self.check_btn.setText("Check again")
         self._clear_content()
@@ -222,7 +253,7 @@ class DependencyWindow(QDialog):
         self._start_tool_download("aria2c")
 
     def _start_tool_download(self, tool: str) -> None:
-        if self._download_worker and self._download_worker.isRunning():
+        if self._worker_busy(self._download_worker):
             return
 
         self.progress_bar.show()
@@ -232,15 +263,17 @@ class DependencyWindow(QDialog):
 
         worker = ToolDownloadWorker(tool)
         worker.progress.connect(self._on_download_progress)
-        worker.finished.connect(self._on_download_finished)
+        worker.succeeded.connect(self._on_download_finished)
         worker.error.connect(self._on_download_error)
         self._download_worker = worker
-        worker.start()
+        self._start_worker(worker)
 
     def _on_download_progress(self, value: float) -> None:
         self.progress_bar.setValue(int(value))
 
     def _on_download_finished(self, ok: bool, message: str) -> None:
+        if self._closing:
+            return
         self._set_download_buttons_enabled(True)
         self.progress_bar.hide()
 
@@ -269,10 +302,20 @@ class DependencyWindow(QDialog):
         self._start_tool_download("yt-dlp")
         self.progress_bar.setRange(0, 0)
 
-    def done(self, result: int) -> None:
-        if any(
-            worker and worker.isRunning()
-            for worker in (getattr(self, "_worker", None), self._download_worker)
-        ):
-            return
-        super().done(result)
+    def reject(self) -> None:
+        if self._wait_for_workers_before_close():
+            super().reject()
+
+    def accept(self) -> None:
+        if self._wait_for_workers_before_close():
+            super().accept()
+
+    def _wait_for_workers_before_close(self) -> bool:
+        running = [worker for worker in self._workers if self._worker_busy(worker)]
+        if running:
+            self._closing = True
+            self._set_download_buttons_enabled(False)
+            for worker in running:
+                worker.requestInterruption()
+            return False
+        return True

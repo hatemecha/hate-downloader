@@ -18,7 +18,10 @@ class SearchManager:
 
     def search_all(self, query: str, limit: int = 20) -> list[SearchResult]:
         results = []
-        results.extend(self.youtube.search(query, limit))
+        try:
+            results.extend(self.youtube.search(query, limit))
+        except Exception as e:
+            logger.warning(f"YouTube search failed: {e}")
         try:
             results.extend(self.archive.search(query, limit))
         except Exception as e:

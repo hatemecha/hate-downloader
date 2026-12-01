@@ -94,6 +94,7 @@ class QueuePanel(QFrame):
         if row is None:
             return
 
+        row["title"].setText(job.title or job.url[:70])
         row["status"].setText(_status_text(job.status))
         self._set_status_role(row["status"], job.status)
 
@@ -101,6 +102,7 @@ class QueuePanel(QFrame):
             part for part in (job.speed, f"ETA {job.eta}" if job.eta else "") if part
         )
         row["details"].setText(details)
+        row["details"].setVisible(bool(details))
 
         progress = row["progress"]
         if job.status == JobStatus.POSTPROCESSING:
@@ -185,13 +187,12 @@ class QueuePanel(QFrame):
         self._set_status_role(status_label, job.status)
         meta_row.addWidget(status_label)
 
-        details = QLabel(
-            " · ".join(
-                part for part in (job.speed, f"ETA {job.eta}" if job.eta else "") if part
-            )
+        details_text = " · ".join(
+            part for part in (job.speed, f"ETA {job.eta}" if job.eta else "") if part
         )
+        details = QLabel(details_text)
         details.setObjectName("muted")
-        meta_row.addWidget(details)
+        details.setVisible(bool(details_text))
         meta_row.addStretch()
 
         cancel_btn = QPushButton("Cancel")
@@ -210,6 +211,7 @@ class QueuePanel(QFrame):
         meta_row.addWidget(retry_btn)
         meta_row.addWidget(open_btn)
         info_layout.addLayout(meta_row)
+        info_layout.addWidget(details)
 
         progress = QProgressBar()
         progress.setMaximum(100)
@@ -230,6 +232,7 @@ class QueuePanel(QFrame):
         info_layout.addWidget(error)
 
         row = {
+            "title": title,
             "status": status_label,
             "details": details,
             "progress": progress,
@@ -244,7 +247,10 @@ class QueuePanel(QFrame):
 
     @staticmethod
     def _set_status_role(label: QLabel, status: JobStatus) -> None:
-        label.setObjectName(_STATUS_ROLE.get(status, "muted"))
+        role = _STATUS_ROLE.get(status, "muted")
+        if label.objectName() == role:
+            return
+        label.setObjectName(role)
         label.style().unpolish(label)
         label.style().polish(label)
 

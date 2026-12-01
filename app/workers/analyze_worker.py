@@ -6,7 +6,8 @@ from app.utils.logger import logger
 
 
 class AnalyzeWorker(QThread):
-    finished = Signal(object)
+    # Avoid shadowing QThread.finished
+    succeeded = Signal(object)
     error = Signal(str, str)
 
     def __init__(self, url: str, settings: dict | None = None) -> None:
@@ -19,7 +20,7 @@ class AnalyzeWorker(QThread):
         try:
             raw = self.ytdlp.extract_info(self.url, self.settings)
             info = self.ytdlp.parse_media_info(raw)
-            self.finished.emit(info)
+            self.succeeded.emit(info)
         except Exception as e:
             logger.error(f"Analyze failed: {e}")
             err = classify_error(e)

@@ -65,6 +65,10 @@ class DownloadsRepository:
         )
         self.db.commit()
 
+    def update_title(self, job_id: int, title: str) -> None:
+        self.db.execute("UPDATE downloads SET title=? WHERE id=?", (title, job_id))
+        self.db.commit()
+
     def complete(self, job_id: int, output_path: str = "") -> None:
         self.db.execute(
             """UPDATE downloads SET status=?, output_path=?, progress=100, speed='', eta='',

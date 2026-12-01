@@ -312,14 +312,12 @@ class YtDlpService:
 
     def search(self, query: str, limit: int = 20) -> list[dict[str, Any]]:
         search_url = f"ytsearch{limit}:{query}"
-        opts = self._build_opts(download=False)
-        try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(search_url, download=False)
-            return info.get("entries") or []
-        except Exception as e:
-            logger.error(f"yt-dlp search error: {e}")
-            return []
+        opts = self._build_opts(settings={"extract_flat": "in_playlist"})
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(search_url, download=False)
+            if info is None:
+                raise DownloadError("YouTube search did not return a response.")
+            return list(info.get("entries") or [])
 
     def update_ytdlp(self) -> tuple[bool, str]:
         if getattr(sys, "frozen", False):

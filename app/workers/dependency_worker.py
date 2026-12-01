@@ -6,7 +6,8 @@ from app.core.dependency_manager import DependencyManager
 
 
 class DependencyWorker(QThread):
-    finished = Signal(object)
+    # Avoid shadowing QThread.finished
+    succeeded = Signal(object)
     error = Signal(str)
 
     def __init__(self) -> None:
@@ -16,7 +17,7 @@ class DependencyWorker(QThread):
     def run(self) -> None:
         try:
             status = self.manager.check_all()
-            self.finished.emit(status)
+            self.succeeded.emit(status)
         except Exception as e:
             self.error.emit(str(e))
 
@@ -25,7 +26,8 @@ class ToolDownloadWorker(QThread):
     """Download FFmpeg or aria2c off the UI thread with progress updates."""
 
     progress = Signal(float)
-    finished = Signal(bool, str)
+    # Avoid shadowing QThread.finished
+    succeeded = Signal(bool, str)
     error = Signal(str)
 
     def __init__(self, tool: str) -> None:
@@ -45,8 +47,8 @@ class ToolDownloadWorker(QThread):
             elif self.tool == "yt-dlp":
                 ok, message = self.manager.update_ytdlp()
             else:
-                self.finished.emit(False, f"Unknown tool: {self.tool}")
+                self.succeeded.emit(False, f"Unknown tool: {self.tool}")
                 return
-            self.finished.emit(ok, message)
+            self.succeeded.emit(ok, message)
         except Exception as e:
             self.error.emit(str(e))

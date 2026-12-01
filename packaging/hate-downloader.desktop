@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hate Downloader
+GenericName=Media Downloader
+Comment=Search, analyze and download public media via yt-dlp
+Exec=hate-downloader
+Icon=hate-downloader
+Terminal=false
+Categories=AudioVideo;
+Keywords=youtube;download;yt-dlp;media;
+StartupNotify=true

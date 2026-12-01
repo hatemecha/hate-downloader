@@ -1,6 +1,5 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QCheckBox,
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -8,62 +7,6 @@ from PySide6.QtWidgets import (
     QTextEdit,
     QVBoxLayout,
 )
-
-
-class WelcomeDialog(QDialog):
-    def __init__(self, parent=None) -> None:
-        super().__init__(parent)
-        self.setWindowTitle("Hate Downloader")
-        self.setMinimumSize(480, 380)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(10)
-
-        title = QLabel("Hate Downloader")
-        title.setObjectName("pageTitle")
-
-        subtitle = QLabel("Search, analyze, and download public media.")
-        subtitle.setObjectName("muted")
-
-        features = QLabel(
-            "YouTube and other yt-dlp sites\n"
-            "Internet Archive\n"
-            "Direct media links on web pages"
-        )
-        features.setObjectName("muted")
-
-        steps = QLabel(
-            "Paste a link and press Analyze\n"
-            "Pick a quality\n"
-            "Press Download and watch the queue"
-        )
-        steps.setObjectName("faint")
-
-        note = QLabel("Public media only. No DRM, paywalls, or private access.")
-        note.setObjectName("faint")
-        note.setWordWrap(True)
-
-        self.dont_show = QCheckBox("Don't show this again")
-
-        buttons = QHBoxLayout()
-        buttons.addStretch()
-        start_btn = QPushButton("Start")
-        start_btn.setObjectName("strongButton")
-        start_btn.setMinimumHeight(36)
-        start_btn.clicked.connect(self.accept)
-        buttons.addWidget(start_btn)
-
-        layout.addWidget(title)
-        layout.addWidget(subtitle)
-        layout.addSpacing(8)
-        layout.addWidget(features)
-        layout.addSpacing(8)
-        layout.addWidget(steps)
-        layout.addStretch()
-        layout.addWidget(note)
-        layout.addWidget(self.dont_show)
-        layout.addSpacing(4)
-        layout.addLayout(buttons)
 
 
 class ErrorDialog(QDialog):

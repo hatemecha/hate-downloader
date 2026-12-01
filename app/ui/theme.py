@@ -152,6 +152,11 @@ def get_stylesheet(theme_name: str) -> str:
         width: 22px;
         border: none;
     }}
+    QComboBox::down-arrow {{
+        image: url("{down_icon}");
+        width: 12px;
+        height: 12px;
+    }}
     QComboBox QAbstractItemView {{
         background-color: {c["surface"]};
         color: {c["text"]};

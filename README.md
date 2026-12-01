@@ -29,9 +29,10 @@ cross-compile: each OS produces its own binary.
 
 ## What it does
 
-- Analyze a public URL and pick a quality preset (MP4, MP3, FLAC, and others)
+- Download a public link directly as video or original audio
 - Queue multiple downloads with progress, speed, and ETA
-- Search YouTube, Internet Archive, and the web (via a SearXNG instance)
+- Search YouTube by default, with Internet Archive and web search in Advanced options
+- Analyze a link and choose a preset, format, codec, or subtitles in Advanced options
 - Scan a page for direct video/audio links
 - Keep a local download history
 - Check and install Deno, FFmpeg, and aria2c, and update yt-dlp in source installs
@@ -64,6 +65,16 @@ python run.py
 On Linux, install FFmpeg from your package manager if you want conversions. On macOS, install
 Python and FFmpeg with Homebrew; automatic FFmpeg/aria2 downloads are not available there.
 
+### Fedora RPM
+
+Build a system package that uses Fedora's `python3-pyside6`, `yt-dlp`, and related deps:
+
+```bash
+./scripts/build_rpm.sh
+sudo dnf install ./dist/hate-downloader-0.1.0-*.rpm
+hate-downloader
+```
+
 ## Development
 
 ```bash
@@ -91,16 +102,23 @@ that the application icon is present.
 
 ## Usage
 
-1. Paste a URL and click **Analyze**, or type words and click **Search**
-2. Choose a quality preset and a folder
-3. Click **Download** and watch the queue
-4. Use **Advanced options** for codec, container, subtitles, and extras
-5. History, Settings, and Setup are in the tabs and menus
+1. Paste a public media link or type words to search YouTube.
+2. Choose **Video** or **Audio**. For a link, click **Download**. For a YouTube search,
+   click **Search**, select a result, and click **Download selected**.
+3. Watch the queue. A completed download has an **Open folder** button.
+
+Video uses the highest available resolution that can be saved as MP4 without re-encoding.
+If the original is available at a higher resolution or MP4 is unavailable, the app asks
+which file to save. Audio keeps the original codec, so the extension can vary. Audio
+files include `(audio)` in the name so they can share a folder with their videos.
+
+Open **Advanced options** to switch search sources, choose a destination, or analyze a link
+before downloading with custom settings. Use **Set up** when the app reports a missing tool.
 
 ## Configuration
 
-**SearXNG.** Web search uses the instance in Settings → Advanced. Default:
-`https://search.sapti.me`. You can point it at any instance you trust.
+**Web search.** In Advanced options, **Web** uses DuckDuckGo by default. Set a trusted
+SearXNG instance under Settings → Advanced to use it for web searches.
 
 **Thumbnails.** No thumbnail image is saved by default. The "keep the thumbnail image
 file" and "embed the thumbnail in the file" options are in Advanced options and Settings.
@@ -114,8 +132,8 @@ Embedding uses a temporary image that yt-dlp deletes after it is attached.
 Hate Downloader has no telemetry. It makes outbound requests only for searches, analysis,
 thumbnails, downloads, optional tool installs, and source-mode yt-dlp updates.
 
-Web search queries go to the configured SearXNG instance. YouTube, Internet Archive, media hosts,
-and tool download hosts receive normal request metadata such as IP address and user agent.
+Web search queries go to DuckDuckGo or the configured SearXNG instance. YouTube, Internet Archive,
+media hosts, and tool download hosts receive normal request metadata such as IP address and user agent.
 
 Settings, history, logs, and downloaded helper tools stay in the per-user directories selected by
 `platformdirs`. Cookie paths are stored locally; cookies are then read by yt-dlp and sent to the
@@ -132,7 +150,7 @@ release.
 - yt-dlp extractors break when sites change; keep the app (or the source install) updated
 - FFmpeg is required for conversions and for merging separate audio/video streams
 - YouTube needs Deno 2.3+ or Node.js 22+; install Deno from the Setup window if needed
-- Web search needs a reachable SearXNG instance
+- Web search needs a reachable DuckDuckGo or configured SearXNG endpoint
 - Community binaries are not code-signed
 - The Windows `.exe` bundles Qt under LGPL; see [THIRD_PARTY.md](THIRD_PARTY.md)
 

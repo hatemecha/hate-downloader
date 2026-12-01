@@ -189,7 +189,7 @@ class SettingsWindow(QDialog):
         self.cookies_from_browser.setPlaceholderText("firefox, chrome, edge")
 
         self.searxng_instance = QLineEdit()
-        self.searxng_instance.setPlaceholderText("https://search.sapti.me")
+        self.searxng_instance.setPlaceholderText("Optional — empty uses DuckDuckGo")
 
         self.download_archive_path = QLineEdit()
         archive_browse = QPushButton("Browse")

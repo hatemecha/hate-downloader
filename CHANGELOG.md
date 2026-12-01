@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Start in basic mode with YouTube search and direct Video or Audio downloads.
+- Ask which format to save when the original offers a higher resolution than MP4.
+- Keep source selection, link analysis, format controls, and the download folder in Advanced options.
+- Load YouTube search results without resolving each video and ignore responses for edited inputs.
+- Support Fedora RPM packaging and use DuckDuckGo for web search when SearXNG is unset.
+
 ## 0.1.0 — first alpha
 
 First public alpha.

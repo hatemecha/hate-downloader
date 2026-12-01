@@ -14,7 +14,7 @@ class AppSettings(BaseModel):
     cookiefile: str = ""
     cookies_from_browser: str = ""
     download_archive: str = ""
-    searxng_instance: str = "https://search.sapti.me"
+    searxng_instance: str = ""  # empty → DuckDuckGo; set a URL to prefer SearXNG
     filename_template: str = "%(title)s.%(ext)s"
     retries: int = Field(default=10, ge=0)
     fragment_retries: int = Field(default=10, ge=0)

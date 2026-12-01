@@ -23,7 +23,8 @@ dist/
 *.egg-info/
 *.egg
 *.manifest
-*.spec
+# PyInstaller leftover specs only; keep packaging/*.spec
+/*.spec
 
 # Local / IDE
 .idea/
@@ -36,6 +37,8 @@ Thumbs.db
 # App runtime (must never ship)
 *.db
 *.db-journal
+*.db-shm
+*.db-wal
 *.log
 .env
 .env.*

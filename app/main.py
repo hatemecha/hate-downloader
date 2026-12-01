@@ -1,6 +1,6 @@
 import sys
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication
 
@@ -28,7 +28,6 @@ def run() -> None:
 
     window = MainWindow()
     window.show()
-    QTimer.singleShot(0, window._show_welcome_if_first_run)
 
     try:
         exit_code = app.exec()

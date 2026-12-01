@@ -1,5 +1,6 @@
 import math
 import threading
+from concurrent.futures import CancelledError, Future
 from pathlib import Path
 from typing import Any, Optional
 
@@ -7,6 +8,7 @@ import yt_dlp
 from PySide6.QtCore import QObject, Signal
 
 from app.core.aria2_service import Aria2Service
+from app.core.basic_formats import BASIC_AUDIO, BASIC_VIDEO, OriginalAudioPP, video_selector
 from app.core.error_mapper import classify_error
 from app.core.ffmpeg_service import FFmpegService
 from app.core.ytdlp_service import PRESETS, js_runtime_options
@@ -52,6 +54,7 @@ class DownloadManager(QObject):
     progress_updated = Signal(object)
     status_changed = Signal(object)
     queue_changed = Signal(object)
+    video_choice_requested = Signal(int, str, object, str)
 
     def __init__(self, settings: Optional[AppSettings] = None) -> None:
         super().__init__()
@@ -61,6 +64,7 @@ class DownloadManager(QObject):
         self._active: dict[int, yt_dlp.YoutubeDL] = {}
         self._cancelled: set[int] = set()
         self._queue: list[DownloadJob] = []
+        self._video_choices: dict[int, Future[bool]] = {}
         self._max_concurrent = self.settings.max_concurrent
         self._lock = threading.Lock()
         self._active_count = 0
@@ -128,6 +132,7 @@ class DownloadManager(QObject):
 
             status = d.get("status", "")
             if status == "downloading":
+                self._set_title(job, d.get("info_dict"))
                 if job.status != JobStatus.DOWNLOADING:
                     job.status = JobStatus.DOWNLOADING
                     self.status_changed.emit(job)
@@ -166,7 +171,10 @@ class DownloadManager(QObject):
         preset = PRESETS.get(job.selected_preset) or PRESETS["best_mp4"]
         s = self.settings
 
-        template = s.filename_template or "%(title)s.%(ext)s"
+        template = Path(s.filename_template or "%(title)s.%(ext)s")
+        if job.selected_preset == BASIC_AUDIO:
+            # The video and its audio can otherwise claim the same path (e.g. WebM).
+            template = template.with_stem(f"{template.stem} (audio)")
         opts: dict[str, Any] = {
             "outtmpl": str(output_dir / template),
             "format": job.format_spec or job.selected_format or preset["format"],
@@ -191,6 +199,14 @@ class DownloadManager(QObject):
             opts["merge_output_format"] = preset["merge_output_format"]
         if job.selected_preset.endswith("_mp4"):
             opts["format_sort"] = ["vcodec:h264", "acodec:aac"]
+        if job.selected_preset in (BASIC_AUDIO, BASIC_VIDEO):
+            opts["playlist_items"] = "0"
+        if job.selected_preset == BASIC_VIDEO:
+            opts.update(format_sort=["res"], format_sort_force=True)
+            opts.pop("merge_output_format", None)
+        elif job.selected_preset == BASIC_AUDIO:
+            opts["format"] = "ba/b"
+            opts.pop("merge_output_format", None)
 
         postprocessors: list[dict[str, Any]] = []
         if preset.get("postprocessors"):
@@ -296,8 +312,9 @@ class DownloadManager(QObject):
         try:
             self.repo.update_status(job.id, JobStatus.DOWNLOADING)
             self.status_changed.emit(job)
-            result = ydl.download([job.url])
-            if result:
+            if job.selected_preset in (BASIC_AUDIO, BASIC_VIDEO):
+                self._download_basic(ydl, job)
+            elif ydl.download([job.url]):
                 raise RuntimeError("Download failed. Retry or analyze the link again.")
             if job.id in self._cancelled:
                 raise DownloadCancelled(f"Cancelled job {job.id}")
@@ -321,6 +338,59 @@ class DownloadManager(QObject):
             self._active.pop(job.id, None)
             self._cancelled.discard(job.id)
 
+    def _download_basic(self, ydl, job: DownloadJob) -> None:
+        def remember_title(info, *, incomplete):
+            if job.id in self._cancelled:
+                raise DownloadCancelled(f"Cancelled job {job.id}")
+            self._set_title(job, info)
+
+        ydl.params["match_filter"] = remember_title
+        if job.selected_preset == BASIC_VIDEO:
+            ydl.format_selector = video_selector(
+                ydl, lambda mp4, original: self._choose_video(job, mp4, original)
+            )
+        else:
+            ydl.add_post_processor(OriginalAudioPP(ydl, preferredcodec="best"))
+
+        info = ydl.extract_info(job.url, download=True)
+        if info and info.get("_type") in ("playlist", "multi_video"):
+            raise RuntimeError("This link is a playlist. Paste a link to a single video.")
+        if not info:
+            raise RuntimeError("Download failed. Check the link and try again.")
+        self._set_title(job, info)
+
+    def _set_title(self, job: DownloadJob, info: dict | None) -> None:
+        title = (info or {}).get("title")
+        if title and title != job.title:
+            self.repo.update_title(job.id, title)
+            job.title = title
+            self.status_changed.emit(job)
+
+    def _choose_video(self, job: DownloadJob, mp4: str | None, original: str) -> bool:
+        choice: Future[bool] = Future()
+        with self._lock:
+            if job.id in self._cancelled:
+                raise DownloadCancelled(f"Cancelled job {job.id}")
+            self._video_choices[job.id] = choice
+        self.video_choice_requested.emit(job.id, job.title or job.url, mp4, original)
+        try:
+            return choice.result()
+        except CancelledError:
+            raise DownloadCancelled(f"Cancelled job {job.id}") from None
+
+    def awaiting_video_choice(self, job_id: int) -> bool:
+        with self._lock:
+            return job_id in self._video_choices
+
+    def answer_video_choice(self, job_id: int, original: bool | None) -> None:
+        with self._lock:
+            choice = self._video_choices.pop(job_id, None)
+        if choice is not None:
+            if original is None:
+                choice.cancel()
+            else:
+                choice.set_result(original)
+
     def cancel_job(self, job_id: int) -> None:
         cancelled_pending = None
         with self._lock:
@@ -340,6 +410,7 @@ class DownloadManager(QObject):
                 self._cancelled.add(job_id)
         if cancelled_pending is not None:
             self.status_changed.emit(cancelled_pending)
+        self.answer_video_choice(job_id, None)
         self._emit_queue()
         self._process_queue()
 
@@ -353,6 +424,9 @@ class DownloadManager(QObject):
                     cancelled.append(job)
                 elif job.status in (JobStatus.DOWNLOADING, JobStatus.POSTPROCESSING):
                     self._cancelled.add(job.id)
+            waiting = list(self._video_choices)
+        for job_id in waiting:
+            self.answer_video_choice(job_id, None)
         for job in cancelled:
             self.status_changed.emit(job)
         self._emit_queue()

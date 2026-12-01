@@ -5,7 +5,8 @@ from app.utils.logger import logger
 
 
 class SearchWorker(QThread):
-    finished = Signal(list)
+    # Avoid shadowing QThread.finished
+    succeeded = Signal(list)
     error = Signal(str)
 
     def __init__(self, query: str, provider: str = "all", searxng_instance: str = "") -> None:
@@ -27,7 +28,7 @@ class SearchWorker(QThread):
                     results = self.manager.scan_page(self.query)
                 case _:
                     results = self.manager.search_all(self.query)
-            self.finished.emit(results)
+            self.succeeded.emit(results)
         except Exception as e:
             logger.error(f"Search failed: {e}")
             self.error.emit(str(e))
